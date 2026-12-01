@@ -14,6 +14,7 @@ import Razorpay from "razorpay";
 import appointmentModel from "./models/appointmentModel.js";
 import { PT_DEPARTMENTS, BOOKING_RULES } from "./utils/clinicCatalog.js";
 import { getCorsOrigins, getEnv } from "./utils/env.js";
+import mongoose from "mongoose";
 
 const app = express();
 const port = Number(getEnv("PORT", "4001")) || 4001;
@@ -21,13 +22,16 @@ const corsOrigins = getCorsOrigins();
 connectDB();
 connectCloudinary();
 
+const corsOptions = {
+  origin: corsOrigins === "*" ? true : corsOrigins,
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "token", "atoken", "dtoken"],
+};
+
 app.use(express.json());
-app.use(
-  cors({
-    origin: corsOrigins,
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
 app.use("/api/admin", adminRouter);
@@ -109,12 +113,26 @@ app.get("/", (req, res) => {
   res.send("PT Clinic API working...");
 });
 
+app.get("/health", (req, res) => {
+  const states = ["disconnected", "connected", "connecting", "disconnecting"];
+  res.json({
+    ok: true,
+    db: states[mongoose.connection.readyState] || "unknown",
+  });
+});
+
+app.use((err, req, res, next) => {
+  console.error("Unhandled Express error:", err);
+  res.status(500).json({ success: false, message: err.message || "Server error" });
+});
+
 // HTTP Server + Socket.io for WebRTC Telehealth Signaling, Waiting Room & In-Call Chat
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: corsOrigins,
+    origin: corsOrigins === "*" ? true : corsOrigins,
     methods: ["GET", "POST"],
+    credentials: true,
   },
 });
 
