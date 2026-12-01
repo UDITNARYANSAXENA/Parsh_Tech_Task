@@ -1,9 +1,10 @@
 import { createContext } from "react";
+import { ENV } from "../config/env";
 
 export const AppContext = createContext();
 
 const AppContextProvider = (props) => {
-  const currency = "₹";
+  const currency = ENV.CURRENCY_SYMBOL;
 
   const calculateAge = (dob) => {
     if (!dob || dob === "Not Selected") return "-";

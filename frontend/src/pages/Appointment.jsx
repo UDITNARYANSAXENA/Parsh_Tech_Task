@@ -4,6 +4,7 @@ import { AppContext } from "../context/AppContext";
 import RelatedDoctor from "../components/RelatedDoctor";
 import { toast } from "react-toastify";
 import axios from "axios";
+import { ENV } from "../config/env";
 import {
   CalendarIcon,
   CheckCircleIcon,
@@ -318,7 +319,7 @@ const Appointment = () => {
           if (!window.Razorpay) {
             await new Promise((resolve) => {
               const s = document.createElement("script");
-              s.src = "https://checkout.razorpay.com/v1/checkout.js";
+              s.src = ENV.RAZORPAY_SCRIPT_URL;
               s.onload = () => resolve(true);
               s.onerror = () => resolve(false);
               document.body.appendChild(s);
@@ -331,10 +332,10 @@ const Appointment = () => {
           );
           if (orderRes.data.success && window.Razorpay) {
             const options = {
-              key: orderRes.data.key || import.meta.env.VITE_RAZORPAY_KEY_ID,
+              key: orderRes.data.key || ENV.RAZORPAY_KEY_ID,
               amount: orderRes.data.order.amount,
               currency: orderRes.data.order.currency,
-              name: "PT Clinic",
+              name: ENV.CLINIC_NAME,
               description: `Visit ${data.visitId || ""} Consultation`,
               order_id: orderRes.data.order.id,
               receipt: orderRes.data.order.receipt,

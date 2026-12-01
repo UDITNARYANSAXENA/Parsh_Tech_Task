@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { ENV } from "../config/env";
 import {
   PhoneOffIcon,
   RefreshIcon,
@@ -25,7 +26,7 @@ const TelehealthRoom = ({
   const [admitted, setAdmitted] = useState(
     Boolean(appointment?.telehealth?.admitted) || role === "doctor"
   );
-  const [provider, setProvider] = useState("mirotalk"); // 'mirotalk' | 'vdoninja'
+  const [provider, setProvider] = useState(ENV.VIDEO_PROVIDER); // 'mirotalk' | 'vdoninja'
   const [peers, setPeers] = useState([]);
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");
@@ -36,13 +37,16 @@ const TelehealthRoom = ({
     `ptclinic-${appointment?.visitId || appointment?._id || "consult"}`;
   const cleanRoom = `PTClinic_${String(rawRoom).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
-  const mirotalkUrl = `https://p2p.mirotalk.com/join?room=${encodeURIComponent(
+  const mirotalkUrl = `${ENV.MIROTALK_URL}?room=${encodeURIComponent(
     cleanRoom
   )}&name=${encodeURIComponent(
     participantName || "Patient"
   )}&audio=1&video=1&chat=0&notify=0&noiseSuppression=1`;
 
-  const vdoNinjaUrl = `https://vdo.ninja/?room=${encodeURIComponent(
+  const vdoNinjaBase = ENV.VDONINJA_URL.includes("?")
+    ? `${ENV.VDONINJA_URL}&`
+    : `${ENV.VDONINJA_URL}?`;
+  const vdoNinjaUrl = `${vdoNinjaBase}room=${encodeURIComponent(
     cleanRoom
   )}&label=${encodeURIComponent(participantName || "Patient")}&autostart`;
 

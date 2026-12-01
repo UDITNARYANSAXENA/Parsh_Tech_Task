@@ -3,6 +3,7 @@ import { AppContext } from "../context/AppContext";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import { ENV } from "../config/env";
 import TelehealthRoom from "../components/TelehealthRoom";
 import {
   CalendarIcon,
@@ -116,7 +117,7 @@ const MyAppointments = () => {
       if (!window.Razorpay) {
         await new Promise((resolve) => {
           const script = document.createElement("script");
-          script.src = "https://checkout.razorpay.com/v1/checkout.js";
+          script.src = ENV.RAZORPAY_SCRIPT_URL;
           script.onload = () => resolve(true);
           script.onerror = () => resolve(false);
           document.body.appendChild(script);
@@ -135,10 +136,10 @@ const MyAppointments = () => {
       }
 
       const options = {
-        key: data.key || import.meta.env.VITE_RAZORPAY_KEY_ID,
+        key: data.key || ENV.RAZORPAY_KEY_ID,
         amount: data.order.amount,
         currency: data.order.currency,
-        name: "PT Clinic",
+        name: ENV.CLINIC_NAME,
         description: "Consultation Fee Payment",
         order_id: data.order.id,
         receipt: data.order.receipt,

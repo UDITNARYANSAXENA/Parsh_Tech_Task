@@ -12,14 +12,21 @@ import userRouter from "./routes/userRoute.js";
 import Razorpay from "razorpay";
 import appointmentModel from "./models/appointmentModel.js";
 import { PT_DEPARTMENTS, BOOKING_RULES } from "./utils/clinicCatalog.js";
+import { getCorsOrigins, getEnv } from "./utils/env.js";
 
 const app = express();
-const port = process.env.PORT || 4001;
+const port = Number(getEnv("PORT", "4001")) || 4001;
+const corsOrigins = getCorsOrigins();
 connectDB();
 connectCloudinary();
 
 app.use(express.json());
-app.use(cors());
+app.use(
+  cors({
+    origin: corsOrigins,
+    credentials: true,
+  })
+);
 app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
 app.use("/api/admin", adminRouter);
@@ -105,7 +112,7 @@ app.get("/", (req, res) => {
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: "*",
+    origin: corsOrigins,
     methods: ["GET", "POST"],
   },
 });

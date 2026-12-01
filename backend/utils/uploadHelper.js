@@ -1,13 +1,14 @@
 import { v2 as cloudinary } from "cloudinary";
 import fs from "fs";
 import path from "path";
+import { getEnv } from "./env.js";
 
 export const uploadAsset = async (file, folder = "pt-clinic") => {
   if (!file) return null;
   const hasCloudinary =
-    process.env.CLOUDINARY_NAME &&
-    process.env.CLOUDINARY_API_KEY &&
-    process.env.CLOUDINARY_SECRET_KEY;
+    getEnv("CLOUDINARY_NAME") &&
+    getEnv("CLOUDINARY_API_KEY") &&
+    getEnv("CLOUDINARY_SECRET_KEY");
 
   if (hasCloudinary) {
     try {
@@ -17,15 +18,22 @@ export const uploadAsset = async (file, folder = "pt-clinic") => {
       });
       return res.secure_url;
     } catch (err) {
-      console.warn("Cloudinary upload failed, falling back to local storage:", err.message);
+      console.warn(
+        "Cloudinary upload failed, falling back to local storage:",
+        err.message
+      );
     }
   }
 
-  // Local fallback so uploads still work even if user hasn't swapped Cloudinary keys yet
   const uploadsDir = path.join(process.cwd(), "uploads");
   fs.mkdirSync(uploadsDir, { recursive: true });
-  const safeName = `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+  const safeName = `${Date.now()}-${file.originalname.replace(
+    /[^a-zA-Z0-9._-]/g,
+    "_"
+  )}`;
   const dest = path.join(uploadsDir, safeName);
   fs.copyFileSync(file.path, dest);
-  return `/uploads/${safeName}`;
+
+  const publicBase = getEnv("BACKEND_PUBLIC_URL").replace(/\/+$/, "");
+  return publicBase ? `${publicBase}/uploads/${safeName}` : `/uploads/${safeName}`;
 };

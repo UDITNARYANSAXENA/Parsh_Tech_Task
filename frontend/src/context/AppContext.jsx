@@ -1,6 +1,7 @@
 import { createContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axios from "axios";
+import { ENV } from "../config/env";
 
 export const AppContext = createContext();
 
@@ -107,8 +108,8 @@ export const getDepartmentMeta = (speciality = "") => {
 };
 
 const AppContextProvider = (props) => {
-  const currencySymbol = "₹";
-  const backendUrl = import.meta.env.VITE_BACKEND_URL;
+  const currencySymbol = ENV.CURRENCY_SYMBOL;
+  const backendUrl = ENV.BACKEND_URL;
 
   const [doctors, setDoctors] = useState([]);
   const [token, setToken] = useState(

@@ -1,6 +1,7 @@
 import { createContext, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { ENV } from "../config/env";
 
 export const AdminContext = createContext();
 
@@ -12,7 +13,7 @@ const AdminContextProvider = (props) => {
   const [appointments, setAppointments] = useState([]);
   const [dashData, setDashData] = useState(false);
 
-  const backendUrl = import.meta.env.VITE_BACKEND_URL;
+  const backendUrl = ENV.BACKEND_URL;
 
   const getAllDoctors = async () => {
     try {
