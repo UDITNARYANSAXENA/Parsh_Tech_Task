@@ -5,7 +5,7 @@ import http from "http";
 import path from "path";
 import { Server } from "socket.io";
 import "dotenv/config";
-import connectDB from "./config/mongodb.js";
+import connectDB, { getLastDbError } from "./config/mongodb.js";
 import connectCloudinary from "./config/cloudinary.js";
 import adminRouter from "./routes/adminRoute.js";
 import doctorRouter from "./routes/doctorRoute.js";
@@ -118,6 +118,7 @@ app.get("/health", (req, res) => {
   res.json({
     ok: true,
     db: states[mongoose.connection.readyState] || "unknown",
+    dbError: getLastDbError() || null,
   });
 });
 
