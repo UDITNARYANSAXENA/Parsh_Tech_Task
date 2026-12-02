@@ -17,10 +17,14 @@ const VisitRecordModal = ({
   role = "doctor", // 'doctor' | 'admin'
   token,
   onUpdated,
+  initialTab = "notes",
 }) => {
   const dialogRef = useRef(null);
-  const [activeTab, setActiveTab] = useState("notes"); // 'notes' | 'versions' | 'audit'
+  const [activeTab, setActiveTab] = useState(initialTab); // 'notes' | 'profile' | 'versions' | 'audit'
   const [saving, setSaving] = useState(false);
+  const [patientProfile, setPatientProfile] = useState(null);
+  const [visitHistory, setVisitHistory] = useState([]);
+  const [loadingProfile, setLoadingProfile] = useState(false);
 
   const [vitals, setVitals] = useState({
     bp: "",
@@ -63,8 +67,28 @@ const VisitRecordModal = ({
       Array.isArray(rec.prescriptions) ? rec.prescriptions : []
     );
     setMarkPaymentPaid(Boolean(appointment.payment));
-    setActiveTab("notes");
-  }, [appointment]);
+    setActiveTab(initialTab || "notes");
+    setPatientProfile(appointment.userData || null);
+    setVisitHistory([]);
+
+    if (role === "doctor" && appointment.userId && appointment.docId) {
+      setLoadingProfile(true);
+      axios
+        .post(
+          backendUrl + "/api/doctor/patient-profile",
+          { docId: appointment.docId, userId: appointment.userId },
+          { headers: { dToken: token } }
+        )
+        .then(({ data }) => {
+          if (data.success) {
+            setPatientProfile(data.patient);
+            setVisitHistory(data.visitHistory || []);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoadingProfile(false));
+    }
+  }, [appointment, initialTab]);
 
   const addMedicineRow = () => {
     setPrescriptions((prev) => [
@@ -262,6 +286,7 @@ const VisitRecordModal = ({
           <div className="flex gap-2">
             {[
               { id: "notes", label: "Clinical Notes & Rx" },
+              { id: "profile", label: "Patient Profile & History" },
               {
                 id: "versions",
                 label: `Note Versions (v${appointment.noteVersions?.length || 0})`,
@@ -579,6 +604,104 @@ const VisitRecordModal = ({
                 </div>
               )}
             </form>
+          )}
+
+          {activeTab === "profile" && (
+            <div className="space-y-5 text-xs sm:text-sm">
+              {loadingProfile ? (
+                <p className="text-slate-500">Loading patient profile...</p>
+              ) : (
+                <>
+                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-5 items-start">
+                    <img
+                      src={patientProfile?.image || appointment.userData?.image}
+                      alt={patientProfile?.name || "Patient"}
+                      className="w-20 h-20 rounded-2xl object-cover bg-white border border-slate-200 flex-shrink-0"
+                    />
+                    <div className="flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-display text-lg font-bold text-slate-900">
+                          {patientProfile?.name || appointment.userData?.name}
+                        </h2>
+                        {appointment.patientFor?.isDependent && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold">
+                            Booking For: {appointment.patientFor.name} ({appointment.patientFor.relation})
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-slate-700">
+                        <p>
+                          <strong>Email:</strong>{" "}
+                          {patientProfile?.email || appointment.userData?.email || "-"}
+                        </p>
+                        <p>
+                          <strong>Phone:</strong>{" "}
+                          {patientProfile?.phone || appointment.userData?.phone || "-"}
+                        </p>
+                        <p>
+                          <strong>Gender:</strong>{" "}
+                          {appointment.patientFor?.isDependent
+                            ? appointment.patientFor.gender || "-"
+                            : patientProfile?.gender || appointment.userData?.gender || "-"}
+                        </p>
+                        <p>
+                          <strong>Date of Birth:</strong>{" "}
+                          {appointment.patientFor?.isDependent
+                            ? appointment.patientFor.dob || "-"
+                            : patientProfile?.dob || appointment.userData?.dob || "-"}
+                        </p>
+                        <p className="sm:col-span-2">
+                          <strong>Address:</strong>{" "}
+                          {[
+                            patientProfile?.address?.line1 || appointment.userData?.address?.line1,
+                            patientProfile?.address?.line2 || appointment.userData?.address?.line2,
+                          ]
+                            .filter(Boolean)
+                            .join(", ") || "Not provided"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Visit History With You ({visitHistory.length || 1})
+                    </p>
+                    {(visitHistory.length > 0 ? visitHistory : [appointment]).map((v) => (
+                      <div
+                        key={v._id}
+                        className="p-3.5 rounded-2xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {v.visitId || String(v._id).slice(-6)} • {v.slotDate?.replaceAll("_", "/")} at {v.slotTime}
+                          </p>
+                          <p className="text-slate-600 mt-0.5">
+                            Mode: {v.mode || "In-Clinic"} • Diagnosis:{" "}
+                            {v.visitRecord?.diagnosis || v.intake?.symptoms || "Pending notes"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-semibold ${
+                              v.payment
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {v.payment ? "Paid" : "Pending"}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
+                            {v.cancelled ? "Cancelled" : v.isCompleted ? "Completed" : v.pipelineStatus || "Requested"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           )}
 
           {activeTab === "versions" && (

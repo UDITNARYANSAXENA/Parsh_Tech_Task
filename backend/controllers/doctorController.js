@@ -2,6 +2,7 @@ import doctorModel from "../models/doctorModel.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import appointmentModel from "../models/appointmentModel.js";
+import userModel from "../models/userModel.js";
 import { generatePrescriptionPDF } from "../utils/pdfEngine.js";
 
 // Toggle doctor availability (fixed findByIdAndUpdate bug)
@@ -586,6 +587,35 @@ const updatePaymentStatus = async (req, res) => {
   }
 };
 
+// Get full patient profile & past visit history for patients booked with this doctor
+const getPatientProfileForDoctor = async (req, res) => {
+  try {
+    const docId = resolveDocId(req);
+    const { userId } = req.body;
+    if (!docId || !userId) {
+      return res.json({ success: false, message: "Missing doctor or patient ID" });
+    }
+
+    const visits = await appointmentModel.find({ docId, userId }).sort({ date: -1 });
+    if (visits.length === 0) {
+      return res.json({
+        success: false,
+        message: "Patient has no appointments with this doctor",
+      });
+    }
+
+    const patient = await userModel.findById(userId).select("-password");
+    res.json({
+      success: true,
+      patient: patient || visits[0].userData,
+      visitHistory: visits,
+    });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
+};
+
 // Download Prescription PDF from Doctor panel
 const downloadDoctorPrescriptionPdf = async (req, res) => {
   try {
@@ -624,5 +654,6 @@ export {
   advancePipeline,
   admitTelehealth,
   updatePaymentStatus,
+  getPatientProfileForDoctor,
   downloadDoctorPrescriptionPdf,
 };

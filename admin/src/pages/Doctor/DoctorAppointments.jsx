@@ -7,6 +7,7 @@ import {
   CheckCircleIcon,
   FileTextIcon,
   SearchIcon,
+  UsersIcon,
   VideoIcon,
 } from "../../components/Icons";
 
@@ -40,6 +41,7 @@ const DoctorAppointments = () => {
   const [modeFilter, setModeFilter] = useState("All");
   const [telehealthAppt, setTelehealthAppt] = useState(null);
   const [recordAppt, setRecordAppt] = useState(null);
+  const [recordInitialTab, setRecordInitialTab] = useState("notes");
 
   useEffect(() => {
     if (dToken) {
@@ -249,7 +251,21 @@ const DoctorAppointments = () => {
 
                         <button
                           type="button"
-                          onClick={() => setRecordAppt(item)}
+                          onClick={() => {
+                            setRecordInitialTab("profile");
+                            setRecordAppt(item);
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-semibold"
+                        >
+                          <UsersIcon className="w-3.5 h-3.5" /> Patient Profile
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRecordInitialTab("notes");
+                            setRecordAppt(item);
+                          }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold"
                         >
                           <FileTextIcon className="w-3.5 h-3.5" /> Update Record
@@ -301,6 +317,7 @@ const DoctorAppointments = () => {
         backendUrl={backendUrl}
         role="doctor"
         token={dToken}
+        initialTab={recordInitialTab}
         onUpdated={(updated) => {
           setRecordAppt(updated);
           getAppointments();

@@ -17,6 +17,7 @@ import {
   advancePipeline,
   admitTelehealth,
   updatePaymentStatus,
+  getPatientProfileForDoctor,
   downloadDoctorPrescriptionPdf,
 } from "../controllers/doctorController.js";
 
@@ -39,6 +40,7 @@ doctorRouter.post("/sign-off-prescription", signOffPrescription);
 doctorRouter.post("/advance-pipeline", advancePipeline);
 doctorRouter.post("/admit-telehealth", admitTelehealth);
 doctorRouter.post("/update-payment", updatePaymentStatus);
+doctorRouter.post("/patient-profile", getPatientProfileForDoctor);
 doctorRouter.get("/prescription-pdf/:appointmentId", downloadDoctorPrescriptionPdf);
 
 doctorRouter.get("/:id", getDoctorById);

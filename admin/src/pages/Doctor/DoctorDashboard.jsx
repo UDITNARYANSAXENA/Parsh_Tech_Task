@@ -37,6 +37,7 @@ const DoctorDashboard = () => {
 
   const [telehealthAppt, setTelehealthAppt] = useState(null);
   const [recordAppt, setRecordAppt] = useState(null);
+  const [recordInitialTab, setRecordInitialTab] = useState("notes");
 
   useEffect(() => {
     if (dToken) {
@@ -245,7 +246,21 @@ const DoctorDashboard = () => {
 
                   <button
                     type="button"
-                    onClick={() => setRecordAppt(item)}
+                    onClick={() => {
+                      setRecordInitialTab("profile");
+                      setRecordAppt(item);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold"
+                  >
+                    <UsersIcon className="w-3.5 h-3.5" /> Patient Profile
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecordInitialTab("notes");
+                      setRecordAppt(item);
+                    }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
                   >
                     <FileTextIcon className="w-3.5 h-3.5" /> Patient Record
@@ -302,6 +317,7 @@ const DoctorDashboard = () => {
         backendUrl={backendUrl}
         role="doctor"
         token={dToken}
+        initialTab={recordInitialTab}
         onUpdated={(updated) => {
           setRecordAppt(updated);
           getDashData();
