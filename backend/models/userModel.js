@@ -27,8 +27,6 @@ const userSchema = new mongoose.Schema({
   phone: { type: String, default: "00000000000" },
   familyMembers: { type: [familyMemberSchema], default: [] },
   preferredDoctors: { type: [String], default: [] },
-  otpCode: { type: String, default: "" },
-  otpExpires: { type: Number, default: 0 },
   isVerified: { type: Boolean, default: false },
 });
 

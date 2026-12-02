@@ -2,8 +2,6 @@ import express from "express";
 import {
   registerUser,
   loginUser,
-  requestOtp,
-  verifyOtpLogin,
   getProfile,
   updateProfile,
   manageFamilyMember,
@@ -29,8 +27,6 @@ const userRouter = express.Router();
 
 userRouter.post("/register", registerUser);
 userRouter.post("/login", loginUser);
-userRouter.post("/request-otp", requestOtp);
-userRouter.post("/verify-otp", verifyOtpLogin);
 
 userRouter.get("/get-profile", authUser, getProfile);
 userRouter.post(

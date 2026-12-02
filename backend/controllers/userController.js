@@ -19,7 +19,6 @@ import {
   generateInvoicePDF,
   generatePrescriptionPDF,
 } from "../utils/pdfEngine.js";
-import { sendOtpEmail } from "../utils/emailService.js";
 
 const cleanEnvVal = (val = "") =>
   String(val).replace(/^['"]+|['"]+$/g, "").trim();
@@ -110,88 +109,11 @@ const loginUser = async (req, res) => {
   }
 };
 
-// Email OTP request (for Email/OTP login flow)
-const requestOtp = async (req, res) => {
-  try {
-    const { email, name } = req.body;
-    if (!email || !validator.isEmail(email)) {
-      return res.json({ success: false, message: "Enter a valid email" });
-    }
-
-    let user = await userModel.findOne({ email });
-    if (!user) {
-      const salt = await bcrypt.genSalt(10);
-      const randomPass = await bcrypt.hash(
-        Math.random().toString(36).slice(-12),
-        salt
-      );
-      user = await new userModel({
-        name: name || email.split("@")[0],
-        email,
-        password: randomPass,
-      }).save();
-    }
-
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-    user.otpCode = otp;
-    user.otpExpires = Date.now() + 10 * 60 * 1000;
-    await user.save();
-
-    const delivery = await sendOtpEmail({
-      email: user.email,
-      name: user.name,
-      otp,
-    });
-
-    res.json({
-      success: true,
-      message:
-        delivery.provider === "ethereal"
-          ? "OTP email sent to test inbox (Ethereal)"
-          : delivery.sent
-          ? `OTP sent to ${user.email} via ${delivery.provider}`
-          : "OTP generated",
-      provider: delivery.provider,
-      previewUrl: delivery.previewUrl || null,
-      demoOtp: delivery.provider === "ethereal" || !delivery.sent ? otp : undefined,
-    });
-  } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
-  }
-};
-
-const verifyOtpLogin = async (req, res) => {
-  try {
-    const { email, otp } = req.body;
-    const user = await userModel.findOne({ email });
-    if (!user) {
-      return res.json({ success: false, message: "User not found" });
-    }
-    if (!user.otpCode || user.otpCode !== String(otp).trim()) {
-      return res.json({ success: false, message: "Invalid OTP" });
-    }
-    if (Date.now() > (user.otpExpires || 0)) {
-      return res.json({ success: false, message: "OTP has expired" });
-    }
-    user.otpCode = "";
-    user.otpExpires = 0;
-    user.isVerified = true;
-    await user.save();
-
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
-    res.json({ success: true, token });
-  } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
-  }
-};
-
 // API to get user profile data
 const getProfile = async (req, res) => {
   try {
     const { userId } = req.body;
-    const userData = await userModel.findById(userId).select("-password -otpCode");
+    const userData = await userModel.findById(userId).select("-password");
     res.json({ success: true, userData });
   } catch (error) {
     console.log(error);
@@ -444,7 +366,7 @@ const bookAppointment = async (req, res) => {
       slots_booked[slotDate] = [slotTime];
     }
 
-    const userData = await userModel.findById(userId).select("-password -otpCode");
+    const userData = await userModel.findById(userId).select("-password");
     const docSnapshot = docData.toObject();
     delete docSnapshot.slots_booked;
 
@@ -927,8 +849,6 @@ const downloadInvoicePdf = async (req, res) => {
 export {
   registerUser,
   loginUser,
-  requestOtp,
-  verifyOtpLogin,
   getProfile,
   updateProfile,
   manageFamilyMember,

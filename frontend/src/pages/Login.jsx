@@ -9,17 +9,11 @@ const Login = () => {
   const { backendUrl, token, setToken } = useContext(AppContext);
   const navigate = useNavigate();
 
-  const [authMode, setAuthMode] = useState("Login"); // 'Login' | 'Sign Up' | 'OTP'
+  const [authMode, setAuthMode] = useState("Login"); // 'Login' | 'Sign Up'
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState("");
-  const [demoOtpHint, setDemoOtpHint] = useState("");
-  const [otpPreviewUrl, setOtpPreviewUrl] = useState("");
-  const [otpStatusMsg, setOtpStatusMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const onSubmitHandler = async (e) => {
@@ -39,7 +33,7 @@ const Login = () => {
         } else {
           toast.error(data.message);
         }
-      } else if (authMode === "Login") {
+      } else {
         const { data } = await axios.post(backendUrl + "/api/user/login", {
           email,
           password,
@@ -50,34 +44,6 @@ const Login = () => {
           toast.success("Signed in successfully");
         } else {
           toast.error(data.message);
-        }
-      } else if (authMode === "OTP") {
-        if (!otpSent) {
-          const { data } = await axios.post(
-            backendUrl + "/api/user/request-otp",
-            { email, name }
-          );
-          if (data.success) {
-            setOtpSent(true);
-            setDemoOtpHint(data.demoOtp || "");
-            setOtpPreviewUrl(data.previewUrl || "");
-            setOtpStatusMsg(data.message || "OTP sent to your email");
-            toast.success(data.message || "Verification code sent to your email");
-          } else {
-            toast.error(data.message);
-          }
-        } else {
-          const { data } = await axios.post(
-            backendUrl + "/api/user/verify-otp",
-            { email, otp }
-          );
-          if (data.success) {
-            localStorage.setItem("token", data.token);
-            setToken(data.token);
-            toast.success("Verified & signed in!");
-          } else {
-            toast.error(data.message);
-          }
         }
       }
     } catch (error) {
@@ -101,46 +67,38 @@ const Login = () => {
           Patient Portal Access
         </div>
         <h1 className="font-display text-2xl font-bold text-slate-900">
-          {authMode === "Sign Up"
-            ? "Create your patient account"
-            : authMode === "OTP"
-            ? "Sign in with Email OTP"
-            : "Welcome back"}
+          {authMode === "Sign Up" ? "Create your patient account" : "Welcome back"}
         </h1>
         <p className="text-sm text-slate-500 mt-1">
           Book clinic or video consults, manage family profiles, and access signed prescriptions.
         </p>
 
-        {/* Auth Mode Switcher */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl mt-6 text-xs font-semibold">
-          {["Login", "Sign Up", "OTP"].map((tab) => (
+        {/* Auth Mode Switcher: Only Login & Sign Up */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mt-6 text-xs font-semibold">
+          {["Login", "Sign Up"].map((tab) => (
             <button
               key={tab}
               type="button"
-              onClick={() => {
-                setAuthMode(tab);
-                setOtpSent(false);
-                setDemoOtpHint("");
-              }}
+              onClick={() => setAuthMode(tab)}
               className={`py-2 rounded-lg transition ${
                 authMode === tab
                   ? "bg-white text-slate-900 shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              {tab === "OTP" ? "Email OTP" : tab}
+              {tab}
             </button>
           ))}
         </div>
 
         <form onSubmit={onSubmitHandler} className="mt-6 space-y-4">
-          {(authMode === "Sign Up" || (authMode === "OTP" && !otpSent)) && (
+          {authMode === "Sign Up" && (
             <div>
               <label
                 htmlFor="auth-name"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                Full Name {authMode === "Sign Up" && <span aria-hidden="true">*</span>}
+                Full Name <span aria-hidden="true">*</span>
               </label>
               <input
                 id="auth-name"
@@ -149,7 +107,7 @@ const Login = () => {
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                required={authMode === "Sign Up"}
+                required
                 placeholder="e.g. Aarav Sharma"
                 className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm bg-white"
               />
@@ -178,93 +136,49 @@ const Login = () => {
             />
           </div>
 
-          {authMode !== "OTP" && (
-            <div>
-              <label
-                htmlFor="auth-password"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Password <span aria-hidden="true">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  id="auth-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={
-                    authMode === "Sign Up" ? "new-password" : "current-password"
-                  }
-                  minLength={authMode === "Sign Up" ? 8 : undefined}
-                  aria-describedby="password-help"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  placeholder="••••••••"
-                  className="w-full min-h-[46px] pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm bg-white"
-                />
-                <button
-                  type="button"
-                  aria-pressed={showPassword}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-800"
-                >
-                  {showPassword ? (
-                    <EyeOffIcon className="w-4 h-4" />
-                  ) : (
-                    <EyeIcon className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
-              {authMode === "Sign Up" && (
-                <p id="password-help" className="text-[11px] text-slate-500 mt-1">
-                  Minimum 8 characters.
-                </p>
-              )}
-            </div>
-          )}
-
-          {authMode === "OTP" && otpSent && (
-            <div>
-              <label
-                htmlFor="auth-otp"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                6-Digit Verification Code <span aria-hidden="true">*</span>
-              </label>
+          <div>
+            <label
+              htmlFor="auth-password"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
+              Password <span aria-hidden="true">*</span>
+            </label>
+            <div className="relative">
               <input
-                id="auth-otp"
-                name="otp"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="\d{6}"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
+                id="auth-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={
+                  authMode === "Sign Up" ? "new-password" : "current-password"
+                }
+                minLength={authMode === "Sign Up" ? 8 : undefined}
+                aria-describedby="password-help"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 required
-                placeholder="123456"
-                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm tracking-widest bg-white"
+                placeholder="••••••••"
+                className="w-full min-h-[46px] pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm bg-white"
               />
-              {otpStatusMsg && (
-                <p className="mt-2 text-xs text-slate-600">{otpStatusMsg}</p>
-              )}
-              {otpPreviewUrl && (
-                <a
-                  href={otpPreviewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1.5 inline-block text-xs font-semibold text-primary underline"
-                >
-                  Open Delivered OTP Email (Ethereal Inbox) →
-                </a>
-              )}
-              {demoOtpHint && (
-                <p className="mt-2 text-xs bg-teal-50 border border-teal-200 text-teal-800 px-3 py-2 rounded-xl">
-                  OTP Code: <strong className="font-mono">{demoOtpHint}</strong>
-                </p>
-              )}
+              <button
+                type="button"
+                aria-pressed={showPassword}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-800"
+              >
+                {showPassword ? (
+                  <EyeOffIcon className="w-4 h-4" />
+                ) : (
+                  <EyeIcon className="w-4 h-4" />
+                )}
+              </button>
             </div>
-          )}
+            {authMode === "Sign Up" && (
+              <p id="password-help" className="text-[11px] text-slate-500 mt-1">
+                Minimum 8 characters.
+              </p>
+            )}
+          </div>
 
           <button
             type="submit"
@@ -275,10 +189,6 @@ const Login = () => {
               ? "Please wait..."
               : authMode === "Sign Up"
               ? "Create Account"
-              : authMode === "OTP"
-              ? otpSent
-                ? "Verify & Sign In"
-                : "Send OTP Code"
               : "Sign In"}
           </button>
         </form>
