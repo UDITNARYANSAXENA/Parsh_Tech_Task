@@ -10,6 +10,7 @@ import {
   formatFileDate,
   generateInvoicePDF,
   generatePrescriptionPDF,
+  sendPdfBuffer,
 } from "../utils/pdfEngine.js";
 import { sendEmail } from "../utils/emailService.js";
 
@@ -407,7 +408,7 @@ const getVisitRecordAdmin = async (req, res) => {
   }
 };
 
-const downloadAdminPrescriptionPdf = async (req, res) => {
+const serveAdminPdf = async (req, res, generator) => {
   try {
     const { appointmentId } = req.params;
     const appt = await appointmentModel.findById(appointmentId);
@@ -416,34 +417,20 @@ const downloadAdminPrescriptionPdf = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Appointment not found" });
     }
-    const { buffer, filename } = await generatePrescriptionPDF(appt);
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-    res.send(buffer);
+    const pdf = await generator(appt);
+    const inline = req.query.inline === "1" || req.query.inline === "true";
+    sendPdfBuffer(res, pdf, inline);
   } catch (error) {
     console.log(error);
     res.status(500).json({ success: false, message: error.message });
   }
 };
 
-const downloadAdminInvoicePdf = async (req, res) => {
-  try {
-    const { appointmentId } = req.params;
-    const appt = await appointmentModel.findById(appointmentId);
-    if (!appt) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Appointment not found" });
-    }
-    const { buffer, filename } = await generateInvoicePDF(appt);
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-    res.send(buffer);
-  } catch (error) {
-    console.log(error);
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
+const downloadAdminPrescriptionPdf = (req, res) =>
+  serveAdminPdf(req, res, generatePrescriptionPDF);
+
+const downloadAdminInvoicePdf = (req, res) =>
+  serveAdminPdf(req, res, generateInvoicePDF);
 
 // Export accounting-ready CSV
 const exportAccountingCsv = async (req, res) => {

@@ -12,9 +12,14 @@ export const uploadAsset = async (file, folder = "pt-clinic") => {
 
   if (hasCloudinary) {
     try {
+      const isPdf =
+        file.mimetype === "application/pdf" ||
+        /\.pdf$/i.test(file.originalname || "");
       const res = await cloudinary.uploader.upload(file.path, {
-        resource_type: "auto",
+        resource_type: isPdf ? "raw" : "auto",
         folder,
+        use_filename: true,
+        unique_filename: true,
       });
       return res.secure_url;
     } catch (err) {

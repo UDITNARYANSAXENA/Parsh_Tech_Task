@@ -19,6 +19,8 @@ import {
   updatePaymentStatus,
   getPatientProfileForDoctor,
   downloadDoctorPrescriptionPdf,
+  downloadDoctorInvoicePdf,
+  downloadDoctorReport,
 } from "../controllers/doctorController.js";
 
 const doctorRouter = express.Router();
@@ -42,6 +44,8 @@ doctorRouter.post("/admit-telehealth", admitTelehealth);
 doctorRouter.post("/update-payment", updatePaymentStatus);
 doctorRouter.post("/patient-profile", getPatientProfileForDoctor);
 doctorRouter.get("/prescription-pdf/:appointmentId", downloadDoctorPrescriptionPdf);
+doctorRouter.get("/invoice-pdf/:appointmentId", downloadDoctorInvoicePdf);
+doctorRouter.get("/report/:appointmentId/:reportIndex", downloadDoctorReport);
 
 doctorRouter.get("/:id", getDoctorById);
 doctorRouter.put("/:id", updateDoctorProfile);

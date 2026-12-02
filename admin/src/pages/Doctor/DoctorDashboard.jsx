@@ -6,6 +6,7 @@ import VisitRecordModal from "../../components/VisitRecordModal";
 import {
   CalendarIcon,
   CheckCircleIcon,
+  DownloadIcon,
   FileTextIcon,
   UsersIcon,
   VideoIcon,
@@ -264,6 +265,17 @@ const DoctorDashboard = () => {
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
                   >
                     <FileTextIcon className="w-3.5 h-3.5" /> Patient Record
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecordInitialTab("pdf");
+                      setRecordAppt(item);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold"
+                  >
+                    <DownloadIcon className="w-3.5 h-3.5" /> PDF / Docs
                   </button>
 
                   {item.cancelled ? (

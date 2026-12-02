@@ -71,8 +71,13 @@ export const generatePrescriptionPDF = async (appointment) => {
   const visitId =
     appointment.visitId || `PT-${String(appointment._id).slice(-6).toUpperCase()}`;
   const filename = buildVisitFilename(appointment, "Prescription");
-  const dir = ensureVisitDir(visitId);
-  const filePath = path.join(dir, filename);
+  let filePath = null;
+  try {
+    const dir = ensureVisitDir(visitId);
+    filePath = path.join(dir, filename);
+  } catch (err) {
+    console.warn("PDF archive directory warning:", err.message);
+  }
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 48, size: "A4" });
@@ -82,9 +87,11 @@ export const generatePrescriptionPDF = async (appointment) => {
     doc.on("error", reject);
     doc.on("end", () => {
       const buffer = Buffer.concat(chunks);
-      fs.writeFile(filePath, buffer, (err) => {
-        if (err) console.error("Archive PDF write warning:", err.message);
-      });
+      if (filePath) {
+        fs.writeFile(filePath, buffer, (err) => {
+          if (err) console.error("Archive PDF write warning:", err.message);
+        });
+      }
       resolve({ buffer, filename, filePath });
     });
 
@@ -208,6 +215,10 @@ export const generatePrescriptionPDF = async (appointment) => {
     }
 
     // Sign-off footer
+    if (y > doc.page.height - 150) {
+      doc.addPage();
+      y = 50;
+    }
     const footerY = Math.max(y + 24, doc.page.height - 115);
     doc
       .moveTo(48, footerY)
@@ -250,8 +261,13 @@ export const generateInvoicePDF = async (appointment) => {
   const visitId =
     appointment.visitId || `PT-${String(appointment._id).slice(-6).toUpperCase()}`;
   const filename = buildVisitFilename(appointment, "Invoice");
-  const dir = ensureVisitDir(visitId);
-  const filePath = path.join(dir, filename);
+  let filePath = null;
+  try {
+    const dir = ensureVisitDir(visitId);
+    filePath = path.join(dir, filename);
+  } catch (err) {
+    console.warn("Invoice archive directory warning:", err.message);
+  }
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 48, size: "A4" });
@@ -261,9 +277,11 @@ export const generateInvoicePDF = async (appointment) => {
     doc.on("error", reject);
     doc.on("end", () => {
       const buffer = Buffer.concat(chunks);
-      fs.writeFile(filePath, buffer, (err) => {
-        if (err) console.error("Archive Invoice write warning:", err.message);
-      });
+      if (filePath) {
+        fs.writeFile(filePath, buffer, (err) => {
+          if (err) console.error("Archive Invoice write warning:", err.message);
+        });
+      }
       resolve({ buffer, filename, filePath });
     });
 
@@ -351,4 +369,16 @@ export const generateInvoicePDF = async (appointment) => {
 
     doc.end();
   });
+};
+
+export const sendPdfBuffer = (res, { buffer, filename }, inline = false) => {
+  const dispositionType = inline ? "inline" : "attachment";
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Length", String(buffer.length));
+  res.setHeader(
+    "Content-Disposition",
+    `${dispositionType}; filename="${filename}"`
+  );
+  res.setHeader("Cache-Control", "no-store");
+  res.send(buffer);
 };

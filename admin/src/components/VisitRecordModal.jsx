@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import {
   CheckCircleIcon,
   DownloadIcon,
+  FileTextIcon,
   PlusIcon,
   ShieldCheckIcon,
   XIcon,
@@ -25,6 +26,9 @@ const VisitRecordModal = ({
   const [patientProfile, setPatientProfile] = useState(null);
   const [visitHistory, setVisitHistory] = useState([]);
   const [loadingProfile, setLoadingProfile] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState(null); // { url, filename, title, isImage }
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const pdfUrlRef = useRef(null);
 
   const [vitals, setVitals] = useState({
     bp: "",
@@ -49,6 +53,34 @@ const VisitRecordModal = ({
     else if (!open && dlg.open) dlg.close();
   }, [open]);
 
+  const setPreviewState = (next) => {
+    if (pdfUrlRef.current) {
+      window.URL.revokeObjectURL(pdfUrlRef.current);
+      pdfUrlRef.current = null;
+    }
+    if (next?.url) {
+      pdfUrlRef.current = next.url;
+    }
+    setPdfPreview(next);
+  };
+
+  useEffect(() => {
+    if (!open) {
+      setPreviewState(null);
+    } else {
+      setActiveTab(initialTab || "notes");
+    }
+  }, [open, initialTab]);
+
+  useEffect(() => {
+    return () => {
+      if (pdfUrlRef.current) {
+        window.URL.revokeObjectURL(pdfUrlRef.current);
+        pdfUrlRef.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (!appointment) return;
     const rec = appointment.visitRecord || {};
@@ -70,6 +102,7 @@ const VisitRecordModal = ({
     setActiveTab(initialTab || "notes");
     setPatientProfile(appointment.userData || null);
     setVisitHistory([]);
+    setPreviewState(null);
 
     if (role === "doctor" && appointment.userId && appointment.docId) {
       setLoadingProfile(true);
@@ -191,34 +224,130 @@ const VisitRecordModal = ({
     }
   };
 
-  const downloadPdf = async (type = "prescription") => {
+  const triggerBlobDownload = (blobUrl, filename) => {
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.setAttribute("download", filename);
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const fetchAuthorizedBlob = async (
+    endpoint,
+    headers,
+    fallbackName,
+    fallbackType = "application/pdf"
+  ) => {
+    const res = await axios.get(backendUrl + endpoint, {
+      headers,
+      responseType: "blob",
+    });
+    const contentType = res.headers?.["content-type"] || res.data?.type || fallbackType;
+    if (contentType.includes("application/json")) {
+      const text = await res.data.text();
+      let message = "Failed to load document";
+      try {
+        message = JSON.parse(text)?.message || message;
+      } catch {
+        // Keep default message
+      }
+      throw new Error(message);
+    }
+    const disposition = res.headers?.["content-disposition"] || "";
+    const match = disposition.match(/filename="?([^"]+)"?/);
+    const filename = match ? match[1] : fallbackName;
+    const blob = new Blob([res.data], { type: contentType });
+    const url = window.URL.createObjectURL(blob);
+    return { url, filename, contentType };
+  };
+
+  const handlePdfAction = async (type = "prescription", mode = "view") => {
+    if (!appointment?._id) return;
+    setPdfLoading(true);
     try {
       const endpoint =
         role === "admin"
           ? `/api/admin/${type}-pdf/${appointment._id}`
-          : `/api/doctor/prescription-pdf/${appointment._id}`;
+          : `/api/doctor/${type}-pdf/${appointment._id}`;
       const headers = role === "admin" ? { aToken: token } : { dToken: token };
-      const res = await axios.get(backendUrl + endpoint, {
+      const fallbackName = `${appointment.visitId || appointment._id}_${type}.pdf`;
+      const { url, filename } = await fetchAuthorizedBlob(
+        `${endpoint}?inline=${mode === "view" ? "1" : "0"}`,
         headers,
-        responseType: "blob",
-      });
-      const disposition = res.headers["content-disposition"] || "";
-      const match = disposition.match(/filename="?([^"]+)"?/);
-      const filename = match
-        ? match[1]
-        : `${appointment.visitId || appointment._id}_${type}.pdf`;
-      const url = window.URL.createObjectURL(new Blob([res.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", filename);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch {
-      toast.error("Failed to download PDF");
+        fallbackName,
+        "application/pdf"
+      );
+      if (mode === "view") {
+        setPreviewState({
+          url,
+          filename,
+          title: type === "invoice" ? "Tax Invoice PDF" : "Prescription (Rx) PDF",
+          isImage: false,
+        });
+        setActiveTab("pdf");
+      } else {
+        triggerBlobDownload(url, filename);
+        setTimeout(() => window.URL.revokeObjectURL(url), 15000);
+        toast.success(`Downloaded ${filename}`);
+      }
+    } catch (err) {
+      toast.error(err?.message || "Failed to load PDF");
+    } finally {
+      setPdfLoading(false);
     }
   };
+
+  const handleReportAction = async (rep, idx, mode = "view") => {
+    if (!appointment?._id) return;
+    setPdfLoading(true);
+    try {
+      const headers = role === "admin" ? { aToken: token } : { dToken: token };
+      const endpoint = `/api/doctor/report/${appointment._id}/${idx}?inline=${
+        mode === "view" ? "1" : "0"
+      }`;
+      const fallbackType =
+        rep?.mimeType ||
+        (/\.pdf$/i.test(rep?.name || "") ? "application/pdf" : "application/octet-stream");
+      const { url, filename, contentType } = await fetchAuthorizedBlob(
+        endpoint,
+        headers,
+        rep?.name || `report-${idx + 1}.pdf`,
+        fallbackType
+      );
+      const isImage = contentType.startsWith("image/");
+      if (mode === "view") {
+        setPreviewState({
+          url,
+          filename,
+          title: rep?.name || `Patient Report #${idx + 1}`,
+          isImage,
+        });
+        setActiveTab("pdf");
+      } else {
+        triggerBlobDownload(url, filename);
+        setTimeout(() => window.URL.revokeObjectURL(url), 15000);
+        toast.success(`Downloaded ${filename}`);
+      }
+    } catch (err) {
+      toast.error(err?.message || "Failed to load uploaded report");
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (
+      open &&
+      activeTab === "pdf" &&
+      appointment?._id &&
+      !pdfUrlRef.current &&
+      !pdfLoading
+    ) {
+      handlePdfAction("prescription", "view");
+    }
+  }, [open, activeTab, appointment?._id]);
 
   if (!open || !appointment) return null;
 
@@ -252,23 +381,31 @@ const VisitRecordModal = ({
             </h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => downloadPdf("prescription")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold"
+              disabled={pdfLoading}
+              onClick={() => handlePdfAction("prescription", "view")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 text-xs font-semibold disabled:opacity-60"
             >
-              <DownloadIcon className="w-3.5 h-3.5" /> Rx PDF
+              <FileTextIcon className="w-3.5 h-3.5" /> View Rx PDF
             </button>
-            {role === "admin" && (
-              <button
-                type="button"
-                onClick={() => downloadPdf("invoice")}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold"
-              >
-                <DownloadIcon className="w-3.5 h-3.5" /> Invoice PDF
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={pdfLoading}
+              onClick={() => handlePdfAction("prescription", "download")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold disabled:opacity-60"
+            >
+              <DownloadIcon className="w-3.5 h-3.5" /> Download Rx
+            </button>
+            <button
+              type="button"
+              disabled={pdfLoading}
+              onClick={() => handlePdfAction("invoice", "download")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold disabled:opacity-60"
+            >
+              <DownloadIcon className="w-3.5 h-3.5" /> Invoice PDF
+            </button>
             <button
               type="button"
               autoFocus
@@ -287,6 +424,7 @@ const VisitRecordModal = ({
             {[
               { id: "notes", label: "Clinical Notes & Rx" },
               { id: "profile", label: "Patient Profile & History" },
+              { id: "pdf", label: "PDF Viewer & Docs" },
               {
                 id: "versions",
                 label: `Note Versions (v${appointment.noteVersions?.length || 0})`,
@@ -345,19 +483,28 @@ const VisitRecordModal = ({
                 {(appointment.uploadedReports || []).length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {appointment.uploadedReports.map((rep, idx) => (
-                      <a
+                      <div
                         key={idx}
-                        href={
-                          rep.url?.startsWith("http")
-                            ? rep.url
-                            : `${backendUrl}${rep.url}`
-                        }
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-slate-300 text-primary font-semibold hover:underline"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-300 text-slate-700 font-semibold"
                       >
-                        <DownloadIcon className="w-3 h-3" /> {rep.name}
-                      </a>
+                        <button
+                          type="button"
+                          disabled={pdfLoading}
+                          onClick={() => handleReportAction(rep, idx, "view")}
+                          className="inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50"
+                        >
+                          <FileTextIcon className="w-3 h-3" /> {rep.name}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pdfLoading}
+                          title={`Download ${rep.name}`}
+                          onClick={() => handleReportAction(rep, idx, "download")}
+                          className="pl-1.5 border-l border-slate-200 text-slate-500 hover:text-primary disabled:opacity-50"
+                        >
+                          <DownloadIcon className="w-3 h-3" />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -740,6 +887,102 @@ const VisitRecordModal = ({
                       </p>
                     </div>
                   ))
+              )}
+            </div>
+          )}
+
+          {activeTab === "pdf" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pdfLoading}
+                    onClick={() => handlePdfAction("prescription", "view")}
+                    className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-800 hover:border-primary hover:text-primary disabled:opacity-50"
+                  >
+                    Preview Rx PDF
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pdfLoading}
+                    onClick={() => handlePdfAction("invoice", "view")}
+                    className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-800 hover:border-primary hover:text-primary disabled:opacity-50"
+                  >
+                    Preview Invoice PDF
+                  </button>
+                  {(appointment.uploadedReports || []).map((rep, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={pdfLoading}
+                      onClick={() => handleReportAction(rep, idx, "view")}
+                      className="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+                    >
+                      {rep.name || `Report #${idx + 1}`}
+                    </button>
+                  ))}
+                </div>
+
+                {pdfPreview && (
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={pdfPreview.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      Open in New Tab
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerBlobDownload(pdfPreview.url, pdfPreview.filename);
+                        toast.success(`Downloaded ${pdfPreview.filename}`);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-teal-700"
+                    >
+                      <DownloadIcon className="w-3.5 h-3.5" /> Download PDF
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {pdfLoading ? (
+                <div className="h-[55vh] rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center text-sm font-medium text-slate-500">
+                  Loading document preview...
+                </div>
+              ) : pdfPreview ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-slate-600">
+                    Viewing: {pdfPreview.title} ({pdfPreview.filename})
+                  </p>
+                  {pdfPreview.isImage ? (
+                    <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex justify-center max-h-[60vh] overflow-auto">
+                      <img
+                        src={pdfPreview.url}
+                        alt={pdfPreview.filename}
+                        className="max-w-full rounded-xl object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <iframe
+                      title={pdfPreview.title}
+                      src={pdfPreview.url}
+                      className="w-full h-[60vh] rounded-2xl border border-slate-200 bg-slate-100"
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="h-[45vh] rounded-2xl border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center gap-2 text-center p-6">
+                  <FileTextIcon className="w-8 h-8 text-slate-400" />
+                  <p className="text-sm font-semibold text-slate-700">
+                    Select a document above to preview or download
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Prescription PDF, Tax Invoice PDF, and any patient-uploaded reports appear here.
+                  </p>
+                </div>
               )}
             </div>
           )}

@@ -30,7 +30,7 @@ const Contact = () => {
               </p>
               <p className="text-slate-600">
                 PT Clinic Multi-Specialty Center<br />
-                Sonbhadra, Uttar Pradesh 231206
+                Etah, Uttar Pradesh 207001, India
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">

@@ -3,7 +3,14 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
-import { generatePrescriptionPDF } from "../utils/pdfEngine.js";
+import fs from "fs";
+import path from "path";
+import { v2 as cloudinary } from "cloudinary";
+import {
+  generatePrescriptionPDF,
+  generateInvoicePDF,
+  sendPdfBuffer,
+} from "../utils/pdfEngine.js";
 
 // Toggle doctor availability (fixed findByIdAndUpdate bug)
 const changeAvailability = async (req, res) => {
@@ -616,8 +623,7 @@ const getPatientProfileForDoctor = async (req, res) => {
   }
 };
 
-// Download Prescription PDF from Doctor panel
-const downloadDoctorPrescriptionPdf = async (req, res) => {
+const serveDoctorPdf = async (req, res, generator) => {
   try {
     const { appointmentId } = req.params;
     const appt = await appointmentModel.findById(appointmentId);
@@ -626,9 +632,105 @@ const downloadDoctorPrescriptionPdf = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Appointment not found" });
     }
-    const { buffer, filename } = await generatePrescriptionPDF(appt);
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    const pdf = await generator(appt);
+    const inline = req.query.inline === "1" || req.query.inline === "true";
+    sendPdfBuffer(res, pdf, inline);
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Download or view Prescription PDF from Doctor panel
+const downloadDoctorPrescriptionPdf = (req, res) =>
+  serveDoctorPdf(req, res, generatePrescriptionPDF);
+
+// Download or view Invoice PDF from Doctor panel
+const downloadDoctorInvoicePdf = (req, res) =>
+  serveDoctorPdf(req, res, generateInvoicePDF);
+
+// View or download patient uploaded report cleanly from Doctor/Admin panel
+const downloadDoctorReport = async (req, res) => {
+  try {
+    const { appointmentId, reportIndex } = req.params;
+    const idx = Number(reportIndex);
+    const appt = await appointmentModel.findById(appointmentId);
+    const report = appt?.uploadedReports?.[idx];
+    if (!appt || !report?.url) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Uploaded report not found" });
+    }
+
+    const inline = req.query.inline === "1" || req.query.inline === "true";
+    const safeName = (report.name || `report-${idx + 1}.pdf`).replace(
+      /["\r\n]/g,
+      "_"
+    );
+    const isPdf =
+      report.mimeType === "application/pdf" ||
+      /\.pdf(\?|$)/i.test(report.url) ||
+      /\.pdf$/i.test(safeName);
+    const fallbackType =
+      report.mimeType || (isPdf ? "application/pdf" : "application/octet-stream");
+    const disposition = `${inline ? "inline" : "attachment"}; filename="${safeName}"`;
+
+    if (!report.url.startsWith("http")) {
+      const localPath = path.resolve(
+        process.cwd(),
+        "uploads",
+        path.basename(report.url.split("?")[0])
+      );
+      if (!fs.existsSync(localPath)) {
+        return res
+          .status(404)
+          .json({ success: false, message: "Report file not found on server" });
+      }
+      res.setHeader("Content-Type", fallbackType);
+      res.setHeader("Content-Disposition", disposition);
+      res.setHeader("Cache-Control", "no-store");
+      return fs.createReadStream(localPath).pipe(res);
+    }
+
+    let response = await fetch(report.url);
+    if (!response.ok && report.url.includes("res.cloudinary.com") && report.url.includes("/image/upload/")) {
+      // Retry via raw delivery URL or signed private download URL if Cloudinary blocked public image PDF delivery
+      const rawCandidate = report.url.replace("/image/upload/", "/raw/upload/");
+      const rawResp = await fetch(rawCandidate);
+      if (rawResp.ok) {
+        response = rawResp;
+      } else {
+        const match = report.url.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.([a-z0-9]+))?$/i);
+        if (match) {
+          const publicId = match[2] ? `${match[1]}.${match[2]}` : match[1];
+          try {
+            const signed = cloudinary.utils.private_download_url(
+              publicId.replace(/\.pdf$/i, ""),
+              match[2] || "pdf",
+              { resource_type: "image", attachment: !inline }
+            );
+            const signedResp = await fetch(signed);
+            if (signedResp.ok) response = signedResp;
+          } catch {
+            // Ignore signing fallback error and handle below
+          }
+        }
+      }
+    }
+
+    if (!response.ok) {
+      return res.status(response.status || 502).json({
+        success: false,
+        message: `Report storage returned HTTP ${response.status}`,
+      });
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const contentType = response.headers.get("content-type") || fallbackType;
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Length", String(buffer.length));
+    res.setHeader("Content-Disposition", disposition);
+    res.setHeader("Cache-Control", "no-store");
     res.send(buffer);
   } catch (error) {
     console.log(error);
@@ -656,4 +758,6 @@ export {
   updatePaymentStatus,
   getPatientProfileForDoctor,
   downloadDoctorPrescriptionPdf,
+  downloadDoctorInvoicePdf,
+  downloadDoctorReport,
 };
