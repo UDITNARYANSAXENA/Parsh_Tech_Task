@@ -7,6 +7,7 @@ import {
   StethoscopeIcon,
   XIcon,
 } from "./Icons";
+import { NotificationBell } from "./NotificationCenter";
 
 const Navbar = () => {
   const navigate = useNavigate();
@@ -77,7 +78,8 @@ const Navbar = () => {
           </NavLink>
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <NotificationBell />
           {token && userData ? (
             <div className="flex items-center gap-2">
               <button

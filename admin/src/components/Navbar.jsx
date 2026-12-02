@@ -3,6 +3,7 @@ import { AdminContext } from "../context/AdminContext";
 import { DoctorContext } from "../context/DoctorContext";
 import { useNavigate } from "react-router-dom";
 import { StethoscopeIcon } from "./Icons";
+import { NotificationBell } from "./NotificationCenter";
 
 const Navbar = () => {
   const { aToken, setAToken } = useContext(AdminContext);
@@ -41,13 +42,16 @@ const Navbar = () => {
         </span>
       </div>
 
-      <button
-        type="button"
-        onClick={logout}
-        className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-5 py-2.5 rounded-full transition"
-      >
-        Sign Out
-      </button>
+      <div className="flex items-center gap-3">
+        <NotificationBell />
+        <button
+          type="button"
+          onClick={logout}
+          className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-5 py-2.5 rounded-full transition"
+        >
+          Sign Out
+        </button>
+      </div>
     </header>
   );
 };

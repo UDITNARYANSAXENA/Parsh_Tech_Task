@@ -1,10 +1,10 @@
 import React, { useContext, useEffect } from "react";
 import Login from "./pages/Login";
-import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { AdminContext } from "./context/AdminContext";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import { InteractiveToastContainer } from "./components/NotificationCenter";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./pages/Admin/Dashboard";
 import AllAppointments from "./pages/Admin/AllAppointments";
@@ -68,7 +68,7 @@ const App = () => {
       <ScrollToTop />
       {aToken || dToken ? (
         <div className="min-h-screen bg-[#F7F9F8] text-[#0F172A]">
-          <ToastContainer position="top-right" autoClose={3000} />
+          <InteractiveToastContainer />
           <Navbar />
           <div className="flex items-start">
             <Sidebar />
@@ -101,7 +101,7 @@ const App = () => {
       ) : (
         <>
           <Login />
-          <ToastContainer position="top-right" autoClose={3000} />
+          <InteractiveToastContainer />
         </>
       )}
     </ErrorBoundary>

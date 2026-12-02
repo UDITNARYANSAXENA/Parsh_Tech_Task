@@ -1,8 +1,8 @@
 import React, { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Navbar from "./components/Navbar";
+import { InteractiveToastContainer } from "./components/NotificationCenter";
 import Home from "./pages/Home";
 import Doctors from "./pages/Doctors";
 import Login from "./pages/Login";
@@ -25,7 +25,7 @@ const App = () => {
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F9F8] text-[#0F172A]">
       <ScrollToTop />
-      <ToastContainer position="top-right" autoClose={3000} />
+      <InteractiveToastContainer />
       <Navbar />
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <Routes>
